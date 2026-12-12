@@ -1,0 +1,1 @@
+{"android": {"allowMixedContent": false}, "appId": "com.kabir.fastdrive", "appName": "Fast Drive", "backgroundColor": "#0b1020", "plugins": {"SplashScreen": {"backgroundColor": "#0b1020", "launchShowDuration": 800, "showSpinner": false}, "StatusBar": {"backgroundColor": "#0b1020", "style": "DARK"}}, "webDir": "dist"}

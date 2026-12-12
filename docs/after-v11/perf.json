@@ -1,0 +1,14 @@
+{
+  "perf": {
+    "frames": 71,
+    "avgFps": 2.4,
+    "avgFrameMs": 414.54,
+    "p99FrameMs": 1466.7,
+    "onePercentLowFps": 0.7,
+    "worstFrameMs": 1466.7,
+    "spikesOver50ms": 66,
+    "loadMs": 4726
+  },
+  "issues": [],
+  "crashed": false
+}

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+<meta name="theme-color" content="#0a0a0a"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<link rel="manifest" href="./manifest.webmanifest"/>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml"/>
+<title>FAST DRIVE</title>
+<link rel="preload" href="./fonts/RacingSansOne-Regular.woff2" as="font" type="font/woff2" crossorigin/>
+<link rel="preload" href="./fonts/BarlowCondensed-SemiBold.woff2" as="font" type="font/woff2" crossorigin/>
+<link rel="stylesheet" href="./src/style.css"/>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div id="speedlines" aria-hidden="true"></div>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="labels"></div>
+
+  <div id="loading" role="status" aria-label="Loading">
+    <div class="load-brand">FAST<span>DRIVE</span></div>
+    <div class="load-bar" id="loading-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="load-fill"></div></div>
+    <div id="load-text"></div>
+  </div>
+
+  <!-- Reel HUD by default: distance km + timer + name tags. Extra HUD opt-in. -->
+  <div id="hud" class="hidden">
+    <div id="hud-main">
+      <div id="hud-dist">0.00 km</div>
+      <div id="hud-time">0:00.0</div>
+      <div id="hud-ping" class="hidden">● -- ms</div>
+    </div>
+    <div id="hud-board" aria-hidden="true"></div>
+    <div id="hud-extra">
+      <div id="hud-speed">0 <small>km/h</small></div>
+      <div id="hud-meta">P12 · near misses 0 · score 0</div>
+      <div id="progress"><div id="progress-fill"></div></div>
+      <div id="hud-gap"></div>
+    </div>
+    <div id="countdown" class="hidden">3</div>
+    <div id="toast" class="hidden"></div>
+    <button id="btn-cam" class="icon-btn" aria-label="Change camera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zm8 2.2A3.3 3.3 0 1 0 12 16.8 3.3 3.3 0 0 0 12 10.2z"/></svg>
+    </button>
+    <button id="btn-pause" class="icon-btn" aria-label="Pause">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+    </button>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div class="touch-left">
+      <button data-key="left" class="touch-btn steer" aria-label="Steer left">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5 2.3-2.3L12.6 12l5.2-5.2z"/></svg>
+      </button>
+      <button data-key="right" class="touch-btn steer" aria-label="Steer right">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5-2.3-2.3L11.4 12 6.2 6.8z"/></svg>
+      </button>
+    </div>
+    <div class="touch-right">
+      <button data-key="brake" class="touch-btn pedal brake"><span>BRAKE</span></button>
+      <button data-key="gas" class="touch-btn pedal gas"><span>GAS</span></button>
+    </div>
+  </div>
+
+  <!-- ============ MAIN MENU (live 3D scene behind) ============ -->
+  <section id="menu" class="screen">
+    <div class="menu-shade" aria-hidden="true"></div>
+    <div class="menu-streaks" aria-hidden="true"><i></i><i></i><i></i></div>
+    <header class="topbar">
+      <div class="profile-chip"><span class="avatar" aria-hidden="true">FD</span>
+        <input id="inp-name" maxlength="16" value="KABIR" autocomplete="off" aria-label="Driver name"/>
+        <span id="menu-best" class="best"></span></div>
+      <div class="chip chip-yellow">12 RACERS · ONE CRASH = OUT</div>
+      <button id="btn-fullscreen" class="chip chip-dark fs-btn" aria-label="Fullscreen">⛶ Fullscreen</button>
+    </header>
+    <div class="menu-grid">
+      <div class="menu-brand">
+        <p class="tagline">Heavy traffic. One clean line.</p>
+        <h1><span class="logo-line">FAST</span><span class="logo-line drive">DRIVE</span></h1>
+        <div class="road-dash" aria-hidden="true"></div>
+        <div class="track-label">Track</div>
+        <div class="track-wrap">
+          <div id="track-carousel" class="track-carousel" role="group" aria-label="Choose track"></div>
+          <button id="track-next" class="track-next" aria-label="More tracks">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5-2.3-2.3L11.4 12 6.2 6.8z"/></svg>
+          </button>
+        </div>
+      </div>
+      <nav class="menu-actions" aria-label="Main menu">
+        <button id="btn-bots" class="btn btn-play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+          <span><span class="btn-main">PLAY</span><span class="btn-sub">Race vs Bots · <span id="menu-env-label">Mountain Highway</span></span></span>
+        </button>
+        <div class="btn-row">
+          <button id="btn-modes" class="btn"><svg viewBox="0 0 24 24"><path d="M4 5h16v3H4zm0 5.5h16v3H4zm0 5.5h10v3H4z"/></svg>Modes</button>
+          <button id="btn-garage" class="btn"><svg viewBox="0 0 24 24"><path d="M3 16l1.6-5A2 2 0 0 1 6.5 9.5h11A2 2 0 0 1 19.4 11L21 16v4h-2.5v-2h-13v2H3zm4.2-1.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zm9.6 0a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></svg>Garage</button>
+        </div>
+        <div class="btn-row">
+          <button id="btn-online" class="btn"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm7.5 7h-3.2a15 15 0 0 0-1.7-5.2A7.5 7.5 0 0 1 19.5 10zM12 5.2c.9 1.1 1.9 2.8 2.4 4.8H9.6c.5-2 1.5-3.7 2.4-4.8zM4.5 10h3.2a15 15 0 0 1 1.7-5.2A7.5 7.5 0 0 0 4.5 10zm0 4h3.2c.3 1.9.9 3.6 1.7 5.2A7.5 7.5 0 0 1 4.5 14zm7.5 4.8c-.9-1.1-1.9-2.8-2.4-4.8h4.8c-.5 2-1.5 3.7-2.4 4.8zm2.6.4c.8-1.6 1.4-3.3 1.7-5.2h3.2a7.5 7.5 0 0 1-4.9 5.2zM9.6 14h4.8a15 15 0 0 1-2.4 4.8A15 15 0 0 1 9.6 14z" transform="scale(.92) translate(1 0)"/></svg>Online</button>
+          <button id="btn-settings" class="btn"><svg viewBox="0 0 24 24"><path d="M10.6 3h2.8l.7 3.1 2.9-1.2 2 2-1.2 2.9 3.1.7v2.8l-3.1.7 1.2 2.9-2 2-2.9-1.2-.7 3.1h-2.8l-.7-3.1-2.9 1.2-2-2 1.2-2.9-3.1-.7V9.5l3.1-.7L5 5.9l2-2 2.9 1.2zm1.4 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Settings</button>
+        </div>
+        <div class="diff-label">Bots</div>
+        <div id="diff-chips" class="diff-chips" role="group" aria-label="Bot difficulty">
+          <button data-diff="easy">Easy</button><button data-diff="normal">Normal</button><button data-diff="hard">Hard</button>
+        </div>
+      </nav>
+    </div>
+    <!-- Hidden state holders for custom selectors; kept OUT of the menu grid
+         so a native select can never render as a stray pill over PLAY. -->
+    <select id="sel-env" class="sr-only" aria-hidden="true" tabindex="-1">
+      <option value="mountain">Mountain Highway</option><option value="city">Night City</option>
+      <option value="hills">Green Hills</option><option value="forest">Forest</option>
+      <option value="desert">Desert</option><option value="sunset">Desert Sunset</option><option value="snow">Snow</option>
+    </select>
+    <select id="sel-diff" class="sr-only" aria-hidden="true" tabindex="-1">
+      <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
+    </select>
+  </section>
+
+  <!-- ============ MODES ============ -->
+  <section id="modes" class="screen hidden">
+    <div class="sheet">
+      <div class="sheet-head"><h2>Modes</h2><button class="back" data-back="menu">Back</button></div>
+      <div class="mode-grid">
+        <button id="btn-mode-bots" class="mode-card primary">
+          <span class="mode-name">Race vs Bots</span>
+          
+          <span class="mode-meta">12 cars · 3.0 km · 2:30</span>
+        </button>
+        <button id="btn-timetrial" class="mode-card">
+          <span class="mode-name">Time Trial</span>
+          
+          <span class="mode-meta">1 car · 3.0 km · 2:30</span>
+        </button>
+        <button id="btn-practice" class="mode-card">
+          <span class="mode-name">Practice</span>
+          
+          <span class="mode-meta">Light traffic · no timer</span>
+        </button>
+        <button id="btn-mode-online" class="mode-card">
+          <span class="mode-name">Online</span>
+          
+          <span class="mode-meta">Up to 12 · bots fill</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GARAGE ============ -->
+  <section id="garage" class="screen hidden">
+    <div class="garage-shade" aria-hidden="true"></div>
+    <div class="garage-panel">
+      <div class="sheet-head"><h2>Garage</h2><button class="back" data-back="menu">Back</button></div>
+      <div class="garage-model-row">
+        <div class="garage-model" id="garage-model-name">Lamborghini Essenza</div>
+        <span id="car-lock" class="car-lock unlocked" role="status" aria-label="Car unlock state">Unlocked</span>
+      </div>
+      <div class="stat"><span>Top speed</span><div class="stat-bar"><i id="stat-speed"></i></div></div>
+      <div class="stat"><span>Handling</span><div class="stat-bar"><i id="stat-handling"></i></div></div>
+      <div class="stat"><span>Braking</span><div class="stat-bar"><i id="stat-braking"></i></div></div>
+      <div class="stat"><span>Grip</span><div class="stat-bar"><i id="stat-grip"></i></div></div>
+      <div class="stat"><span>Presence</span><div class="stat-bar"><i id="stat-presence"></i></div></div>
+      <div class="garage-actions">
+        <button id="btn-inspect" class="btn garage-action" type="button" aria-pressed="false">360° Inspect</button>
+        <button id="btn-cockpit-preview" class="btn garage-action" type="button" aria-pressed="false">Cockpit preview</button>
+      </div>
+      <div class="garage-label">Model</div>
+      <div class="seg" id="garage-models" role="group" aria-label="Car model"></div>
+      <div class="garage-label">Colour</div>
+      <div class="swatches" id="garage-colors" role="group" aria-label="Car colour"></div>
+      <div class="garage-label">Wheels</div>
+      <div class="seg wheel-options" id="wheel-options" role="group" aria-label="Wheel style">
+        <button type="button" data-wheel="stock" aria-pressed="true">Stock</button>
+        <button type="button" data-wheel="sport" aria-pressed="false">Sport</button>
+        <button type="button" data-wheel="carbon" aria-pressed="false">Carbon</button>
+        <button type="button" data-wheel="forged" aria-pressed="false">Forged</button>
+      </div>
+      <select id="sel-model" class="sr-only" aria-hidden="true" tabindex="-1">
+        <option value="essenza">Lamborghini Essenza</option><option value="koenigsegg">Koenigsegg</option><option value="peugeot">Peugeot Vision</option>
+      </select>
+      <select id="sel-color" class="sr-only" aria-hidden="true" tabindex="-1">
+        <option value="0xffd400">Yellow</option><option value="0xff4fa3">Pink</option><option value="0xe53935">Red</option>
+        <option value="0x4fc3f7">Light blue</option><option value="0x66bb6a">Green</option><option value="0xab47bc">Purple</option>
+        <option value="0xffffff">White</option><option value="0xff8a3d">Orange</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- ============ ONLINE / LOBBY ============ -->
+  <section id="online" class="screen hidden">
+    <div class="sheet sheet-wide">
+      <div class="sheet-head"><h2>Online</h2><button class="back" data-back="menu">Back</button></div>
+      <div class="online-grid">
+        <div class="online-actions">
+          <label class="field">Server <input id="inp-server" placeholder="ws://localhost:8787"/></label>
+          <button id="btn-create" class="btn btn-hero"><span class="btn-main">Create private room</span></button>
+          <div class="join-row">
+            <input id="inp-code" maxlength="6" placeholder="ROOM CODE" aria-label="Room code"/>
+            <button id="btn-join" class="btn">Join</button>
+          </div>
+          <button id="btn-match" class="btn">Public matchmaking</button>
+          <div id="online-status" role="status"></div>
+        </div>
+        <div id="lobby">
+          <div id="lobby-info"></div>
+          <div id="lobby-grid" aria-label="Race grid, 12 slots"></div>
+          <button id="btn-start-online" class="btn btn-hero hidden"><span class="btn-main">Start race</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settings" class="screen hidden">
+    <div class="sheet sheet-wide">
+      <div class="sheet-head"><h2>Settings</h2><button class="back" data-back="menu">Back</button></div>
+      <div class="settings-grid">
+        <fieldset><legend>Driving</legend>
+          <label class="field">Handling preset
+            <select id="set-handling"><option value="smooth">Smooth</option><option value="arcade" selected>Arcade</option><option value="sharp">Sharp</option></select></label>
+          <label class="field">Steering sensitivity <input type="range" id="set-sens" min="0.5" max="1.8" step="0.1" value="1"/></label>
+          <label class="toggle">Invert steering <input type="checkbox" id="set-invert"/></label>
+          <label class="toggle">Tilt steering (phone) <input type="checkbox" id="set-tilt"/></label>
+          <label class="field">Default camera
+            <select id="set-cam"><option value="cockpit">Cockpit</option><option value="chase">Chase</option><option value="top">High-angled</option></select></label>
+        </fieldset>
+        <fieldset><legend>Touch controls</legend>
+          <label class="field">Button size <input type="range" id="set-touch-size" min="0.8" max="1.3" step="0.05" value="1"/></label>
+          <label class="field">Button height
+            <select id="set-touch-pos"><option value="low">Low (thumb rest)</option><option value="high">Raised</option></select></label>
+          <label class="toggle">Extra HUD <input type="checkbox" id="set-hud"/></label>
+          <label class="field">Name tags <select id="set-tags"><option value="minimal">Minimal</option><option value="on">On</option><option value="off">Off</option></select></label>
+        </fieldset>
+        <fieldset><legend>Sound &amp; graphics</legend>
+          <label class="toggle">Sound <input type="checkbox" id="set-sound" checked/></label>
+          <label class="toggle">Music <input type="checkbox" id="set-music" checked/></label>
+          <label class="field">Graphics quality
+            <select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+          <label class="toggle">Speed effects <input type="checkbox" id="set-postfx" checked/></label>
+          <label class="field">FPS cap
+            <select id="set-fps"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="0">Unlimited</option></select></label>
+          <label class="field">Field of view <span class="range-row"><input type="range" id="set-fov" min="70" max="100" step="1" value="80" aria-label="Field of view in degrees"/><output id="set-fov-val" for="set-fov">80°</output></span></label>
+          <label class="toggle">Fade nearby cars <input type="checkbox" id="set-ghost" checked/></label>
+          <label class="field">Fade strength <input type="range" id="set-ghost-strength" min="0.2" max="0.85" step="0.05" value="0.55"/></label>
+          <label class="toggle">Hide cockpit <input type="checkbox" id="set-hide-cockpit"/></label>
+        </fieldset>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAUSE / RESULTS ============ -->
+  <section id="pause" class="screen hidden">
+    <div class="sheet sheet-narrow">
+      <h2>Paused</h2>
+      <div class="stack">
+        <button id="btn-resume" class="btn btn-hero"><span class="btn-main">Resume</span></button>
+        <button id="btn-restart-pause" class="btn">Restart race</button>
+        <button id="btn-pause-sound" class="btn">Sound on/off</button>
+        <button id="btn-pause-light" class="btn">Headlights</button>
+        <button id="btn-pause-horn" class="btn">Horn</button>
+        <button id="btn-quit-pause" class="btn">Quit to menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" class="screen hidden">
+    <div class="sheet sheet-narrow result-sheet">
+      <div class="result-kicker" id="result-kicker"></div>
+      <h2 id="result-title">CRASH!</h2>
+      <div class="road-dash" aria-hidden="true"></div>
+      <p id="result-text"></p>
+      <div id="result-stats"></div>
+      <div class="stack">
+        <button id="btn-again" class="btn btn-hero"><span class="btn-main">Race again</span></button>
+        <button id="btn-spectate" class="btn">Spectate</button>
+        <button id="btn-quit-result" class="btn">Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tutorial" class="screen hidden"><div class="sheet sheet-narrow">
+      <h2>How to drive</h2><div class="tutorial-grid">
+      <div><b>Steer</b><span>◀ ▶ buttons, tilt, keys or gamepad</span></div>
+      <div><b>Gas / Brake</b><span>Hold GAS. Brake before gaps.</span></div>
+      <div><b>One crash = out</b><span>4 lanes. Nearby cars fade so you can see ahead.</span></div>
+      <div><b>Camera</b><span>Tap the camera button to switch view.</span></div></div>
+      <button id="btn-tutorial-done" class="btn btn-hero"><span class="btn-main">Start driving</span></button>
+    </div></section>
+  <div id="rotate"><div>Rotate to landscape</div></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
